@@ -140,3 +140,27 @@ describe('parseDecklist — a realistic export', () => {
     expect(entries.find((e) => e.name === 'Mountain')).toEqual({ qty: 24, name: 'Mountain' });
   });
 });
+
+describe('parseDecklist — Moxfield / MTGO exports', () => {
+  it('keeps maybeboard and tokens out of the deck', () => {
+    const { entries, commanders } = parseDecklist(
+      'Commander\n1 Krenko, Mob Boss (DDT) 52\n\nDeck\n1 Sol Ring (CMM) 400 *F*\n\nMaybeboard\n1 Goblin Matron\n\nTokens\n1 Goblin',
+    );
+    expect(commanders).toEqual(['Krenko, Mob Boss']);
+    expect(entries.map((e) => e.name)).toEqual(['Sol Ring']);
+  });
+
+  it('keeps a multi-card SIDEBOARD out of the deck', () => {
+    const { entries, commanders } = parseDecklist(
+      'Commander\n1 Krenko, Mob Boss\n\n1 Sol Ring\n\nSIDEBOARD:\n1 Goblin Matron\n1 Goblin Recruiter\n1 Skullclamp',
+    );
+    expect(commanders).toEqual(['Krenko, Mob Boss']);
+    expect(entries.map((e) => e.name)).toEqual(['Sol Ring']);
+  });
+
+  it('promotes a lone sideboard card to commander (MTGO-style) when none was detected', () => {
+    const { entries, commanders } = parseDecklist('1 Sol Ring\n1 Arcane Signet\n\nSIDEBOARD:\n1 Krenko, Mob Boss');
+    expect(commanders).toEqual(['Krenko, Mob Boss']);
+    expect(entries.map((e) => e.name)).toEqual(['Sol Ring', 'Arcane Signet']);
+  });
+});

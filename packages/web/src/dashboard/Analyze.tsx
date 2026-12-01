@@ -17,6 +17,14 @@ export function AnalyzePane() {
 
   async function analyze() {
     if (!text.trim() || busy) return;
+    // Moxfield doesn't offer a public API (unapproved clients get blocked), so a
+    // pasted deck URL can't be fetched — point the user at the text export.
+    if (/^\s*https?:\/\/(www\.)?moxfield\.com\//i.test(text)) {
+      setError(
+        "Moxfield links can't be fetched directly — Moxfield doesn't offer a public API. On the deck page, open Export, copy the plain-text list, and paste it here.",
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -69,6 +77,11 @@ export function AnalyzePane() {
         <button className="paste__go" onClick={analyze} disabled={busy || !text.trim()} type="button">
           {busy ? 'Analyzing…' : 'Analyze deck'}
         </button>
+        <div className="paste__note">
+          Importing from Moxfield? On the deck page open <strong>Export</strong>, copy the plain-text list, and
+          paste it here — set codes, foil markers, and the commander are handled; maybeboard and tokens are
+          ignored.
+        </div>
         <div className="paste__note">Counts and categories are computed from live Scryfall data.</div>
       </div>
     </div>

@@ -44,6 +44,7 @@ const SECTION_HEADERS: ReadonlySet<string> = new Set([
   'maindeck',
   'sideboard',
   'maybeboard',
+  'considering',
   'spells',
   'tokens',
   'token',
@@ -51,6 +52,10 @@ const SECTION_HEADERS: ReadonlySet<string> = new Set([
 ]);
 
 const COMMANDER_HEADERS: ReadonlySet<string> = new Set(['commander', 'commanders']);
+
+/** Sections whose cards are NOT part of the 100 (Moxfield/Archidekt/MTGO exports). */
+const SIDEBOARD_HEADERS: ReadonlySet<string> = new Set(['sideboard']);
+const EXCLUDED_HEADERS: ReadonlySet<string> = new Set(['maybeboard', 'considering', 'tokens', 'token']);
 
 interface ParsedLine {
   qty: number;
@@ -66,6 +71,11 @@ export function parseDecklist(text: string): ParsedDecklist {
   // or by any non-commander header, so a missing "Deck" header doesn't swallow
   // the whole list into the commander bucket.
   let inCommanderSection = false;
+  // Sideboard / maybeboard sections persist until the next header (they're
+  // usually trailing). Sideboard cards are held aside: MTGO-style exports put
+  // the commander there, so they're promoted only if no commander was found.
+  let excluded: 'side' | 'maybe' | null = null;
+  const sideboard: string[] = [];
 
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
@@ -79,11 +89,17 @@ export function parseDecklist(text: string): ParsedDecklist {
     const header = matchHeader(line);
     if (header) {
       inCommanderSection = COMMANDER_HEADERS.has(header);
+      excluded = SIDEBOARD_HEADERS.has(header) ? 'side' : EXCLUDED_HEADERS.has(header) ? 'maybe' : null;
       continue;
     }
 
     const parsed = parseCardLine(line);
     if (!parsed) continue;
+
+    if (excluded) {
+      if (excluded === 'side' && !parsed.isCommander) sideboard.push(parsed.name);
+      if (!parsed.isCommander) continue;
+    }
 
     if (parsed.isCommander || inCommanderSection) {
       // Commander copies are always singletons; quantity is irrelevant.
@@ -91,6 +107,11 @@ export function parseDecklist(text: string): ParsedDecklist {
     } else {
       mergeEntry(entries, parsed.qty, parsed.name, parsed.set);
     }
+  }
+
+  // MTGO-style: commander(s) listed alone in the sideboard.
+  if (commanders.length === 0 && sideboard.length >= 1 && sideboard.length <= 2) {
+    commanders.push(...sideboard);
   }
 
   return { entries, commanders };

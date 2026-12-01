@@ -24,9 +24,35 @@ function deckToText(name: string, commander: Card | null, cards: CategorizedCard
   return lines.join('\n');
 }
 
+/** Moxfield's bulk importer wants bare "qty name" lines — no comments or section
+ *  headers (a header line would be read as a card name). Commander goes first. */
+function deckToMoxfield(commander: Card | null, cards: CategorizedCard[]): string {
+  const body = cards
+    .slice()
+    .sort((a, b) => a.card.name.localeCompare(b.card.name))
+    .map((e) => `${e.qty} ${e.card.name}`);
+  return [...(commander ? [`1 ${commander.name}`] : []), ...body].join('\n');
+}
+
+const MOXFIELD_DECKS_URL = 'https://www.moxfield.com/decks/personal';
+
 function DeckExport() {
   const { name, commander, cards } = useDeck();
   const [copied, setCopied] = useState(false);
+  const [moxCopied, setMoxCopied] = useState(false);
+
+  // Copy a Moxfield-ready list, then open Moxfield so it can be pasted into
+  // Import. (No public Moxfield API exists, so a direct push isn't possible.)
+  const toMoxfield = async () => {
+    try {
+      await navigator.clipboard.writeText(deckToMoxfield(commander, cards));
+      setMoxCopied(true);
+      setTimeout(() => setMoxCopied(false), 2400);
+    } catch {
+      /* clipboard blocked — still open Moxfield */
+    }
+    window.open(MOXFIELD_DECKS_URL, '_blank', 'noopener');
+  };
 
   const copy = async () => {
     try {
@@ -55,6 +81,14 @@ function DeckExport() {
       </button>
       <button className="ghostbtn" onClick={download} type="button" title="Download the decklist as a .txt file">
         Export .txt
+      </button>
+      <button
+        className="ghostbtn"
+        onClick={toMoxfield}
+        type="button"
+        title="Copy a Moxfield-ready list and open Moxfield — create a deck there and paste into its Import box"
+      >
+        {moxCopied ? 'Copied — paste in Moxfield' : 'Moxfield ↗'}
       </button>
     </div>
   );
